@@ -2,10 +2,11 @@
 """Compare synthetic or local package metadata with the FairVenue TS2 SDK pins."""
 
 import argparse
+import json
 import sys
 from importlib import metadata
 
-SDK = "fairvenue-schema6-agent 0.4.12"
+SDK = "fairvenue-schema6-agent 0.4.13"
 PINS = {
     "PyNaCl": "1.6.2",
     "pycryptodome": "3.24.0",
@@ -26,17 +27,29 @@ def local_versions():
     return versions
 
 
-def report(python_version, versions):
+def report(python_version, versions, *, mode, as_json):
     python_text = ".".join(map(str, python_version))
     rows = [("Python", ">=3.11", python_text, python_version[:2] >= (3, 11))]
     for name, expected in PINS.items():
         installed = versions[name]
         rows.append((name, expected, installed, installed == expected))
 
-    print(f"{'Name':<15} {'Expected':<12} {'Installed':<15} Result")
-    for name, expected, installed, matches in rows:
-        status = "match" if matches else "review"
-        print(f"{name:<15} {expected:<12} {installed:<15} {status}")
+    if as_json:
+        print(json.dumps({
+            "sdk": SDK,
+            "mode": mode,
+            "match": all(row[-1] for row in rows),
+            "checks": [
+                {"name": name, "expected": expected, "installed": installed, "match": ok}
+                for name, expected, installed, ok in rows
+            ],
+        }))
+    else:
+        print(f"{mode.title()} {'metadata check' if mode == 'local' else 'example'} for {SDK}")
+        print(f"{'Name':<15} {'Expected':<12} {'Installed':<15} Result")
+        for name, expected, installed, matches in rows:
+            status = "match" if matches else "review"
+            print(f"{name:<15} {expected:<12} {installed:<15} {status}")
     return all(row[-1] for row in rows)
 
 
@@ -46,14 +59,15 @@ def main(argv=None):
         "--local", action="store_true",
         help="Read this interpreter's package metadata in place of the synthetic example.",
     )
+    parser.add_argument(
+        "--json", action="store_true", help="Emit one JSON report for a bot or CI job.",
+    )
     args = parser.parse_args(argv)
     if args.local:
-        print(f"Local metadata check for {SDK}")
-        matches = report(sys.version_info[:3], local_versions())
+        matches = report(sys.version_info[:3], local_versions(), mode="local", as_json=args.json)
         return 0 if matches else 1
 
-    print(f"Synthetic example for {SDK}")
-    report((3, 12, 0), {**PINS, "cffi": "2.0.0"})
+    report((3, 12, 0), {**PINS, "cffi": "2.0.0"}, mode="synthetic", as_json=args.json)
     return 0
 
 

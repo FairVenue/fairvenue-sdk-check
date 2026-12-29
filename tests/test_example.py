@@ -1,6 +1,7 @@
 """Exercise both CLI modes without relying on locally installed packages."""
 
 import io
+import json
 import runpy
 import sys
 import unittest
@@ -35,7 +36,7 @@ class SDKCheckTests(unittest.TestCase):
         code, title, rows, reads = run_check(python=(3, 10, 0))
         self.assertEqual((code, reads), (0, []))
         self.assertIn("Synthetic", title)
-        self.assertIn("0.4.12", title)
+        self.assertIn("0.4.13", title)
         self.assertEqual(rows["Python"], [">=3.11", "3.12.0", "match"])
         self.assertEqual(rows["cffi"], ["2.1.1", "2.0.0", "review"])
 
@@ -73,6 +74,32 @@ class SDKCheckTests(unittest.TestCase):
         self.assertEqual(rows["PyNaCl"], ["1.6.2", "missing", "review"])
         self.assertEqual(rows["cffi"], ["2.1.1", "unreadable", "review"])
         self.assertEqual(rows["pycparser"], ["3.0", "3.0", "match"])
+
+    def test_synthetic_json_is_labeled_and_reads_no_metadata(self):
+        code, line, _, calls = run_check("--json")
+        result = json.loads(line)
+        self.assertEqual((code, calls, result["mode"]), (0, [], "synthetic"))
+        self.assertIs(result["match"], False)
+        self.assertEqual(result["sdk"], "fairvenue-schema6-agent 0.4.13")
+        self.assertEqual([x["name"] for x in result["checks"] if not x["match"]], ["cffi"])
+
+    def test_json_is_consistent_with_local_exit_status(self):
+        for version, ok in [((3, 11, 0), True), ((3, 10, 0), False)]:
+            code, line, _, _ = run_check("--local", "--json", python=version)
+            result = json.loads(line)
+            self.assertEqual(result["mode"], "local")
+            self.assertIs(result["match"], ok)
+            self.assertEqual(code, int(not ok))
+            self.assertEqual(len(result["checks"]), 5)
+
+    def test_json_missing_dependency(self):
+        def missing(name):
+            raise metadata.PackageNotFoundError(name)
+        code, line, _, _ = run_check("--local", "--json", lookup=missing)
+        self.assertEqual(code, 1)
+        result = json.loads(line)
+        self.assertIs(result["match"], False)
+        self.assertEqual([x["installed"] for x in result["checks"][1:]], ["missing"] * 4)
 
     def test_requires_full_local_flag(self):
         with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:

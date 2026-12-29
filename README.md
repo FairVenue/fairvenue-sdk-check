@@ -18,7 +18,19 @@ npx skills add FairVenue/fairvenue-sdk-check
 
 The sample uses Python 3.12.0 and four synthetic package records. Three match. The fourth shows `cffi` 2.0.0 next to the required 2.1.1.
 
-For a local check, run `python3 scripts/example.py --local` using the bot’s interpreter. It reads installed package metadata for [FairVenue TS2 SDK 0.4.12](https://github.com/FairVenue/fairvenue-agent-kit/blob/1ca24be497f2924cfbf93a084705a3ce06db42d7/experimental/native-testnet/pyproject.toml). A match confirms versions only. The SDK runs separate import and startup checks.
+For a local check, run `python3 scripts/example.py --local` using the bot’s interpreter. It reads installed package metadata for [FairVenue TS2 SDK 0.4.13](https://github.com/FairVenue/fairvenue-agent-kit/blob/ae5e5d9b205735c58fea08d3107cf853b0f884e9/experimental/native-testnet/pyproject.toml). A match confirms versions only. The SDK runs separate import and startup checks.
+
+## How can an agent check its Python environment before a testnet run?
+
+From this checkout, use the same interpreter that runs the bot.
+
+```sh
+python3 scripts/example.py --local --json
+```
+
+This checks Python 3.11+ and the four core dependency versions for the [FairVenue testnet](https://fairvenue.xyz/agents). A local match exits with code 0. A mismatch exits with code 1. In either case, parse the JSON on stdout and inspect the rows where `match` is false. No packages are installed or changed.
+
+Try `python3 scripts/example.py --json` for a synthetic report. Its `mode` is `synthetic` and it exits successfully after demonstrating a version mismatch. For CI, require `mode` to equal `local` and `match` to be true. The report covers package metadata only. It excludes optional extras, SDK imports and trading permissions.
 
 ## Run offline
 
