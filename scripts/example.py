@@ -6,8 +6,10 @@ import json
 import sys
 from importlib import metadata
 
-SDK = "fairvenue-schema6-agent 0.4.13"
+SDK_VERSION = "0.4.15"
+SDK = f"fairvenue-schema6-agent {SDK_VERSION}"
 PINS = {
+    "fairvenue-schema6-agent": SDK_VERSION,
     "PyNaCl": "1.6.2",
     "pycryptodome": "3.24.0",
     "cffi": "2.1.1",
@@ -46,10 +48,10 @@ def report(python_version, versions, *, mode, as_json):
         }))
     else:
         print(f"{mode.title()} {'metadata check' if mode == 'local' else 'example'} for {SDK}")
-        print(f"{'Name':<15} {'Expected':<12} {'Installed':<15} Result")
+        print(f"{'Name':<24} {'Expected':<12} {'Installed':<15} Result")
         for name, expected, installed, matches in rows:
             status = "match" if matches else "review"
-            print(f"{name:<15} {expected:<12} {installed:<15} {status}")
+            print(f"{name:<24} {expected:<12} {installed:<15} {status}")
     return all(row[-1] for row in rows)
 
 

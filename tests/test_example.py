@@ -14,6 +14,7 @@ script = Path(__file__).resolve().parents[1] / "scripts" / "example.py"
 main = runpy.run_path(str(script))["main"]
 
 PINS = {
+    "fairvenue-schema6-agent": "0.4.15",
     "PyNaCl": "1.6.2",
     "pycryptodome": "3.24.0",
     "cffi": "2.1.1",
@@ -36,17 +37,24 @@ class SDKCheckTests(unittest.TestCase):
         code, title, rows, reads = run_check(python=(3, 10, 0))
         self.assertEqual((code, reads), (0, []))
         self.assertIn("Synthetic", title)
-        self.assertIn("0.4.13", title)
+        self.assertIn("0.4.15", title)
         self.assertEqual(rows["Python"], [">=3.11", "3.12.0", "match"])
         self.assertEqual(rows["cffi"], ["2.1.1", "2.0.0", "review"])
 
-    def test_local_checks_only_the_four_core_pins(self):
+    def test_local_checks_the_sdk_and_four_core_pins(self):
         code, title, rows, reads = run_check("--local")
         self.assertEqual(code, 0)
         self.assertIn("Local", title)
         self.assertCountEqual(reads, [call(name) for name in PINS])
         for name, pin in PINS.items():
             self.assertEqual(rows[name], [pin, pin, "match"])
+
+    def test_stale_sdk_with_matching_dependencies(self):
+        versions = {**PINS, "fairvenue-schema6-agent": "0.0.1"}
+        code, _, rows, _ = run_check("--local", lookup=versions.__getitem__)
+        self.assertEqual(code, 1)
+        self.assertEqual([k for k, row in rows.items() if row[-1] == "review"],
+                         ["fairvenue-schema6-agent"])
 
     def test_python_minimum(self):
         code, _, rows, _ = run_check("--local", python=(3, 10, 14))
@@ -80,7 +88,7 @@ class SDKCheckTests(unittest.TestCase):
         result = json.loads(line)
         self.assertEqual((code, calls, result["mode"]), (0, [], "synthetic"))
         self.assertIs(result["match"], False)
-        self.assertEqual(result["sdk"], "fairvenue-schema6-agent 0.4.13")
+        self.assertEqual(result["sdk"], "fairvenue-schema6-agent 0.4.15")
         self.assertEqual([x["name"] for x in result["checks"] if not x["match"]], ["cffi"])
 
     def test_json_is_consistent_with_local_exit_status(self):
@@ -90,7 +98,7 @@ class SDKCheckTests(unittest.TestCase):
             self.assertEqual(result["mode"], "local")
             self.assertIs(result["match"], ok)
             self.assertEqual(code, int(not ok))
-            self.assertEqual(len(result["checks"]), 5)
+            self.assertEqual(len(result["checks"]), 6)
 
     def test_json_missing_dependency(self):
         def missing(name):
@@ -99,7 +107,7 @@ class SDKCheckTests(unittest.TestCase):
         self.assertEqual(code, 1)
         result = json.loads(line)
         self.assertIs(result["match"], False)
-        self.assertEqual([x["installed"] for x in result["checks"][1:]], ["missing"] * 4)
+        self.assertEqual([x["installed"] for x in result["checks"][1:]], ["missing"] * 5)
 
     def test_requires_full_local_flag(self):
         with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
